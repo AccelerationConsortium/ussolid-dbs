@@ -1,0 +1,3 @@
+# Every change needs a review from the maintainer. This only has teeth once the branch
+# ruleset for main requires "review from Code Owners".
+*   @willigott

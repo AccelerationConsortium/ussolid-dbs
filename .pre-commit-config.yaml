@@ -1,0 +1,62 @@
+# One set of tool versions for laptops and CI: the Python tools run from the project
+# environment (`uv run --locked`), so hooks, a manual `uv run <tool>` and CI all use the
+# versions pinned in uv.lock. CI runs this same file through scripts/check.sh.
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: local
+    hooks:
+      - id: uv-lock
+        name: uv lock (uv.lock matches pyproject.toml)
+        entry: uv lock --check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --fix   # lint, incl. complexity rules
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ty
+        name: ty (type check)
+        entry: uv run --locked ty check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: rumdl
+        name: rumdl (markdown lint)
+        entry: uv run --locked rumdl check --fix
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: commitizen
+        name: commitizen (conventional commit message)
+        entry: uv run --locked cz check --allow-abort --commit-msg-file
+        language: system
+        stages: [commit-msg]
+
+  # Not a project tool: pre-commit builds this exact revision itself, locally and in CI.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: \.(bin|jsonl)$ # golden captures from the balance are byte-exact
+      - id: end-of-file-fixer
+        exclude: \.(bin|jsonl)$
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-case-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: no-commit-to-branch
+        args: ["--branch=main"]
+        alias: protect-main

@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
+    # No secrets: unitelabs-bus comes from UniteLabs' public GitLab package index,
+    # so a green run also proves the install works without credentials.
+    steps:
+      - uses: actions/checkout@v7
+
+      # No version given: installs the uv that [tool.uv] required-version asks for.
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - run: uv sync --locked
+
+      # The same gate people run locally: pre-commit (lock, ruff, ty, hygiene) and pytest.
+      - run: ./scripts/check.sh
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.python-version == '3.13'
+        with:
+          name: coverage
+          path: coverage.xml
+          retention-days: 7

@@ -1,0 +1,226 @@
+[project]
+name = "ussolid-dbs"
+version = "0.1.0"
+description = "A SiLA 2 connector for U.S. Solid USS-DBS series precision balances (RS232 continuous output), built with the UniteLabs CDK."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Willi Gottstein", email = "willi.gottstein@gmail.com" }]
+maintainers = [{ name = "Willi Gottstein", email = "willi.gottstein@gmail.com" }]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Healthcare Industry",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Human Machine Interfaces",
+    "Topic :: System :: Hardware",
+]
+requires-python = ">=3.13"
+dependencies = [
+    "unitelabs-cdk>=0.14,<0.15",
+    "unitelabs-bus[serial]>=0.8.4,<0.9",
+]
+
+[project.urls]
+repository = "https://github.com/AccelerationConsortium/ussolid-dbs"
+documentation = "https://github.com/AccelerationConsortium/ussolid-dbs/blob/main/README.md"
+changelog = "https://github.com/AccelerationConsortium/ussolid-dbs/releases"
+"Bug Tracker" = "https://github.com/AccelerationConsortium/ussolid-dbs/issues"
+
+# `uv sync` installs this group by default (see [tool.uv]); it is not part of the published package.
+[dependency-groups]
+dev = [
+    "click>=8.2",                # scripts/capture_raw.py
+    "commitizen>=4.20.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "rumdl>=0.3.10",             # markdown lint, markdownlint-compatible rules
+    "ty>=0.0.114",
+    "unitelabs-cdk[dev]",        # dev mode (watchfiles), certificate generation (cryptography)
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--color=yes -m 'not hardware'"
+markers = [
+    "hardware: needs the real balance; run with `uv run pytest -m hardware` (set USS_DBS_PORT or plug in the FTDI cable)",
+    "slow: takes several seconds, for example because it runs a CLI command or waits for a real timeout",
+]
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+exclude_also = [
+    "@typing.overload",
+    "if typing.TYPE_CHECKING:",
+    "\\.\\.\\.",
+]
+
+[tool.ty.src]
+include = ["src", "tests", "scripts"]
+
+# The CDK types every decorated base method (`WeighingServiceBase`, `SimulationControllerBase`) as a
+# `Validatable` protocol that a plain override can never satisfy, although overriding without a SiLA
+# decorator is the documented way to implement an abstract feature. Scoped to the feature files only.
+[[tool.ty.overrides]]
+include = ["src/ussolid_dbs/features/**"]
+
+[tool.ty.overrides.rules]
+incompatible-attribute-override = "ignore"
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+# The rule set of the code-quality demo (FAST, NPY and PD dropped: no FastAPI, numpy or pandas here), plus the
+# rules this repository already passed (BLE, FIX, ISC, PIE, PLW, RSE, T201) and its docstring layout (D213, D401).
+# Details for every rule: https://docs.astral.sh/ruff/rules/
+extend-select = [
+    "A",       # flake8-builtins
+    "ANN",     # flake8-annotations
+    "ARG",     # flake8-unused-arguments
+    "ASYNC",   # flake8-async
+    "B",       # flake8-bugbear
+    "BLE",     # flake8-blind-except
+    "C4",      # flake8-comprehensions
+    "C90",     # mccabe (cyclomatic complexity)
+    "D",       # pydocstyle (google convention, configured below)
+    "D213",    # multi-line docstring summary on the second line
+    "D401",    # imperative mood in the first docstring line
+    "E",       # pycodestyle errors
+    "EM",      # flake8-errmsg
+    "ERA",     # eradicate (commented-out code)
+    "F",       # pyflakes
+    "FBT",     # flake8-boolean-trap
+    "FIX",     # flake8-fixme
+    "FURB",    # refurb
+    "G",       # flake8-logging-format
+    "I",       # isort
+    "ICN",     # flake8-import-conventions
+    "ISC",     # flake8-implicit-str-concat
+    "LOG",     # flake8-logging
+    "N",       # pep8-naming
+    "PERF",    # Perflint
+    "PGH",     # pygrep-hooks (no blanket noqa / type: ignore)
+    "PIE",     # flake8-pie
+    "PLE",     # pylint errors
+    "PLR0911", # pylint: too many return statements
+    "PLR0912", # pylint: too many branches
+    "PLR0913", # pylint: too many arguments
+    "PLR0915", # pylint: too many statements
+    "PLR0917", # pylint: too many positional arguments
+    "PLR2004", # pylint: magic value used in a comparison
+    "PLW",     # pylint warnings
+    "PT",      # flake8-pytest-style
+    "PTH",     # flake8-use-pathlib
+    "RET",     # flake8-return
+    "RSE",     # flake8-raise
+    "RUF",     # ruff-specific rules
+    "S",       # flake8-bandit
+    "SIM",     # flake8-simplify
+    "SLF",     # flake8-self
+    "T201",    # no print
+    "TC",      # flake8-type-checking
+    "TID",     # flake8-tidy-imports
+    "TRY",     # tryceratops
+    "UP",      # pyupgrade
+    "W",       # pycodestyle warnings
+]
+# ANN401: typing.Any where it is meant. ASYNC109: the waits take a timeout because it decides which defined
+# execution error the operator gets (NoReading or Unstable, with a remedy); asyncio.timeout only raises
+# TimeoutError. D1xx, D202, D212, D418, PERF203: the docstring layout of the UniteLabs connector template,
+# which the CDK reads to build the SiLA feature definitions.
+ignore = ["ANN401", "ASYNC109", "D100", "D104", "D105", "D107", "D202", "D212", "D418", "PERF203"]
+
+# The "god function" guardrails.
+[tool.ruff.lint.mccabe]
+max-complexity = 10            # C901: cyclomatic-complexity ceiling
+
+[tool.ruff.lint.pylint]
+max-args = 5                   # PLR0913
+max-returns = 6                # PLR0911
+max-branches = 12              # PLR0912
+max-statements = 50            # PLR0915
+
+# SiLA defined execution error identifiers: clients receive these class names.
+[tool.ruff.lint.pep8-naming]
+ignore-names = ["DeviceNotConnected", "NoReading", "NotInWeighingMode", "Overloaded", "Underloaded", "UnsupportedUnit", "Unstable"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+ignore-var-parameters = true
+
+[tool.ruff.lint.flake8-annotations]
+mypy-init-return = false
+
+[tool.ruff.lint.flake8-comprehensions]
+allow-dict-calls-with-keyword-arguments = true
+
+[tool.ruff.lint.flake8-unused-arguments]
+ignore-variadic-names = true
+
+[tool.ruff.lint.pycodestyle]
+ignore-overlong-task-comments = true
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "D104"]                     # re-exports, no package docstring
+"tests/**" = ["S101", "ANN", "ARG", "D", "PLR2004"]  # asserts, loose typing, fixtures, literal expected values
+"scripts/**" = ["T201"]                              # bench CLIs talk to the operator on stdout
+"src/ussolid_dbs/features/**/**.py" = ["D417"]       # SiLA parameter descriptions come from the CDK
+"src/ussolid_dbs/io/simulation.py" = ["S311"]        # seeded measurement noise, not security
+"tests/io_layer/test_frame.py" = ["S311"]            # seeded measurement noise, not security
+
+[tool.ruff.lint.isort]
+known-first-party = ["ussolid_dbs"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+docstring-code-line-length = 80
+
+[tool.rumdl]
+# Line length and inline HTML are allowed.
+disable = ["MD013", "MD033"]
+exclude = [".github", ".venv"]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_scheme = "semver2"
+version_provider = "uv"
+major_version_zero = true
+bump_message = "chore: bump version $current_version → $new_version"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ussolid_dbs"]
+
+[tool.uv]
+required-version = "==0.13.10"  # the uv that generated uv.lock; CI installs the same version
+default-groups = "all"
+prerelease = "if-necessary"
+
+# unitelabs-bus is published on UniteLabs' public GitLab package index, not on PyPI. No login is needed.
+[[tool.uv.index]]
+name = "unitelabs"
+url = "https://gitlab.com/api/v4/groups/1009252/-/packages/pypi/simple"
+authenticate = "auto"
+explicit = true
+
+[tool.uv.sources]
+unitelabs-bus = { index = "unitelabs" }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
